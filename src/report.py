@@ -136,15 +136,15 @@ dyn = line_chart(
      ("Schiff", C_S, smooth3(norm_pct(S["vel_bar"])))],
     "Dynamics curve by bar — median velocity, % of own median",
     "% of median", 60, 150)
-hands_h = line_chart(
-    [("Right hand", C_RH, smooth3(norm_pct(HB["haoning777"]["vel_rh_bar"]))),
-     ("Left hand", C_LH, smooth3(norm_pct(HB["haoning777"]["vel_lh_bar"])))],
-    "Haoning — right vs left hand dynamics by bar (% of own median)",
+hands_l = line_chart(
+    [("Haoning", C_H, smooth3(norm_pct(HB["haoning777"]["vel_lh_bar"]))),
+     ("Schiff", C_S, smooth3(norm_pct(HB["schiff777"]["vel_lh_bar"])))],
+    "Left hand dynamics by bar — Haoning vs Schiff (% of own median)",
     "% of median", 60, 150, height=210)
-hands_s = line_chart(
-    [("Right hand", C_RH, smooth3(norm_pct(HB["schiff777"]["vel_rh_bar"]))),
-     ("Left hand", C_LH, smooth3(norm_pct(HB["schiff777"]["vel_lh_bar"])))],
-    "Schiff — right vs left hand dynamics by bar (% of own median)",
+hands_r = line_chart(
+    [("Haoning", C_H, smooth3(norm_pct(HB["haoning777"]["vel_rh_bar"]))),
+     ("Schiff", C_S, smooth3(norm_pct(HB["schiff777"]["vel_rh_bar"])))],
+    "Right hand dynamics by bar — Haoning vs Schiff (% of own median)",
     "% of median", 60, 150, height=210)
 strip = deviation_strip(rel)
 
@@ -243,7 +243,7 @@ generated 2026-12-25 · recording may be replaced until 2027-01-10</div>
 <div class="card">{tempo}{strip}
 <p class="note">Green &lt;5% relative deviation, yellow 5–10%, orange 10–20%, red &gt;20%. Hover a cell for its bar.</p></div>
 <div class="card">{dyn}</div>
-<div class="card">{hands_h}{hands_s}</div>
+<div class="card">{hands_l}{hands_r}</div>
 
 <div class="card"><h2 style="margin-top:0">Bars to work on</h2>
 <table><tr><th>Bar</th><th>Her time</th><th>Issue</th><th>Haoning</th><th>Schiff</th><th>Practice</th></tr>
