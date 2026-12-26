@@ -18,7 +18,9 @@ HB = DATA["hand_by_bar"]
 NB = 62
 
 H, S = R["haoning"], R["schiff"]
+CH, CE = R["choi"], R["cheng"]  # Amelia Choi, Isabella Cheng (Junior Bach 2025)
 C_H, C_S = "#2563eb", "#dc2626"          # Haoning blue, Schiff red
+C_CH, C_CE = "#16a34a", "#9333ea"        # Choi green, Cheng purple
 C_RH, C_LH = "#2563eb", "#f59e0b"        # right / left hand
 
 
@@ -128,23 +130,31 @@ def eighth(b):
 
 tempo = line_chart(
     [("Haoning", C_H, smooth3(norm_pct(hb))),
+     ("Choi", C_CH, smooth3(norm_pct(CH["bar_dur"]))),
+     ("Cheng", C_CE, smooth3(norm_pct(CE["bar_dur"]))),
      ("Schiff (repeats averaged)", C_S, smooth3(norm_pct(sb)))],
     "Tempo curve by bar — bar duration, % of own median (higher = slower)",
     "% of median", 70, 150)
 dyn = line_chart(
     [("Haoning", C_H, smooth3(norm_pct(H["vel_bar"]))),
+     ("Choi", C_CH, smooth3(norm_pct(CH["vel_bar"]))),
+     ("Cheng", C_CE, smooth3(norm_pct(CE["vel_bar"]))),
      ("Schiff", C_S, smooth3(norm_pct(S["vel_bar"])))],
     "Dynamics curve by bar — median velocity, % of own median",
     "% of median", 60, 150)
 hands_l = line_chart(
     [("Haoning", C_H, smooth3(norm_pct(HB["haoning777"]["vel_lh_bar"]))),
+     ("Choi", C_CH, smooth3(norm_pct(HB["choi777"]["vel_lh_bar"]))),
+     ("Cheng", C_CE, smooth3(norm_pct(HB["cheng777"]["vel_lh_bar"]))),
      ("Schiff", C_S, smooth3(norm_pct(HB["schiff777"]["vel_lh_bar"])))],
-    "Left hand dynamics by bar — Haoning vs Schiff (% of own median)",
+    "Left hand dynamics by bar — Haoning vs Choi vs Cheng vs Schiff (% of own median)",
     "% of median", 60, 150, height=210)
 hands_r = line_chart(
     [("Haoning", C_H, smooth3(norm_pct(HB["haoning777"]["vel_rh_bar"]))),
+     ("Choi", C_CH, smooth3(norm_pct(HB["choi777"]["vel_rh_bar"]))),
+     ("Cheng", C_CE, smooth3(norm_pct(HB["cheng777"]["vel_rh_bar"]))),
      ("Schiff", C_S, smooth3(norm_pct(HB["schiff777"]["vel_rh_bar"])))],
-    "Right hand dynamics by bar — Haoning vs Schiff (% of own median)",
+    "Right hand dynamics by bar — Haoning vs Choi vs Cheng vs Schiff (% of own median)",
     "% of median", 60, 150, height=210)
 strip = deviation_strip(rel)
 
@@ -160,19 +170,19 @@ def bar_row(bar, what, her, ref, practice, start_bar=None):
 
 rows = "".join([
     bar_row(62, "Final bar — no ritardando", "82% of her median bar; she hurries the ending",
-            "Schiff stretches to 136%",
+            "Schiff stretches to 136%; Choi (2025 entrant) 122% — Cheng also hurried out at 73%",
             "Practice bars 59–62 alone, deliberately broadening the last two bars."),
     bar_row(21, "Start of section B — no breath", "102%, runs straight through",
-            "Schiff takes 119% to reset",
+            "Schiff takes 119% to reset; Cheng left a 179% breath here",
             "Lift and breathe before bar 21; let the new section start fresh."),
     bar_row("29–32", "Sequence drags, then rushes", "Bar 31 is ~20% relatively slow; bars 34–38 then run 7–8% fast",
             "Schiff keeps the sequence even",
             "Metronome work on 29–38 as one unit; the rush is compensation for the drag.", start_bar=29),
     bar_row("43–57", "Climax placed too early", "Her dynamic peak is bars 26–32; after the theme returns at 43 it stays flat (92–103%)",
-            "Schiff's peak is bars 44–57, the return and final drive",
+            "Schiff's peak is bars 44–57; all three children peak at 26–32 and stay flat (~98%) at 44–57 where Schiff is at 112%",
             "Hold back in section B's first half; save the biggest sound for 44 onward.", start_bar=43),
     bar_row("throughout", "Left hand too weak", "Right–left velocity gap 12 (77 vs 65)",
-            "Schiff's gap is 3 (61 vs 58)",
+            "Schiff's gap is 3 (61 vs 58); Choi 16 and Cheng 14 — Haoning is already closer than both entrants",
             "Left-hand-only practice at full voice, especially where the theme is in the left hand."),
     bar_row("throughout", "Everything legato", "Note-length ratio median 1.03 (notes held full value or longer)",
             "Schiff 0.90, with much wider variety (Baroque phrase articulation)",
@@ -180,13 +190,13 @@ rows = "".join([
 ])
 
 summary = f"""
-<tr><td>Median bar duration (3/8)</td><td>{h_med:.2f} s</td><td>{s_med:.2f} s</td></tr>
-<tr><td>Eighth-note tempo at median</td><td>≈{eighth(h_med):.0f}/min</td><td>≈{eighth(s_med):.0f}/min</td></tr>
-<tr><td>Tempo stability (variation)</td><td>{cv(hb):.1f}%</td><td>{cv(sb):.1f}%</td></tr>
-<tr><td>Right − left hand velocity gap</td><td>{H['hand_vel']['1']-H['hand_vel']['2']:.0f}</td><td>{S['hand_vel']['1']-S['hand_vel']['2']:.0f}</td></tr>
-<tr><td>Hand synchrony (median offset)</td><td>{H['sync_ms']['median']:.1f} ms</td><td>{S['sync_ms']['median']:.1f} ms</td></tr>
-<tr><td>Articulation (note length / written)</td><td>{H['artic']['median']:.2f}</td><td>{S['artic']['median']:.2f}</td></tr>
-<tr><td>Dynamic range (p10–p90 velocity)</td><td>{H['vel_all']['p10']:.0f}–{H['vel_all']['p90']:.0f}</td><td>{S['vel_all']['p10']:.0f}–{S['vel_all']['p90']:.0f}</td></tr>
+<tr><td>Median bar duration (3/8)</td><td>{h_med:.2f} s</td><td>{med(CH['bar_dur']):.2f} s</td><td>{med(CE['bar_dur']):.2f} s</td><td>{s_med:.2f} s</td></tr>
+<tr><td>Eighth-note tempo at median</td><td>≈{eighth(h_med):.0f}/min</td><td>≈{eighth(med(CH['bar_dur'])):.0f}/min</td><td>≈{eighth(med(CE['bar_dur'])):.0f}/min</td><td>≈{eighth(s_med):.0f}/min</td></tr>
+<tr><td>Tempo stability (variation)</td><td>{cv(hb):.1f}%</td><td>{cv(CH['bar_dur']):.1f}%</td><td>{cv(CE['bar_dur']):.1f}%</td><td>{cv(sb):.1f}%</td></tr>
+<tr><td>Right − left hand velocity gap</td><td>{H['hand_vel']['1']-H['hand_vel']['2']:.0f}</td><td>{CH['hand_vel']['1']-CH['hand_vel']['2']:.0f}</td><td>{CE['hand_vel']['1']-CE['hand_vel']['2']:.0f}</td><td>{S['hand_vel']['1']-S['hand_vel']['2']:.0f}</td></tr>
+<tr><td>Hand synchrony (median offset)</td><td>{H['sync_ms']['median']:.1f} ms</td><td>n/a (hall)</td><td>n/a (hall)</td><td>{S['sync_ms']['median']:.1f} ms</td></tr>
+<tr><td>Articulation (note length / written)</td><td>{H['artic']['median']:.2f}</td><td>n/a (hall)</td><td>n/a (hall)</td><td>{S['artic']['median']:.2f}</td></tr>
+<tr><td>Dynamic range (p10–p90 velocity)</td><td>{H['vel_all']['p10']:.0f}–{H['vel_all']['p90']:.0f}</td><td>{CH['vel_all']['p10']:.0f}–{CH['vel_all']['p90']:.0f}</td><td>{CE['vel_all']['p10']:.0f}–{CE['vel_all']['p90']:.0f}</td><td>{S['vel_all']['p10']:.0f}–{S['vel_all']['p90']:.0f}</td></tr>
 """
 
 appendix = "".join(
@@ -197,7 +207,7 @@ appendix = "".join(
 html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BWV 777 — Haoning vs Schiff | Piano Performance Analysis</title>
+<title>BWV 777 — Haoning vs Choi, Cheng, Schiff | Piano Performance Analysis</title>
 <style>
  body{{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;margin:0;background:#f6f7f9;color:#1a1d21}}
  main{{max-width:960px;margin:0 auto;padding:20px 16px 48px}}
@@ -219,25 +229,27 @@ html = f"""<!DOCTYPE html>
  details summary{{cursor:pointer;color:#2563eb}}
 </style></head><body><main>
 <h1>Bach Invention No. 6 in E major, BWV 777</h1>
-<div class="sub">Haoning Wang (audition recording, Dec 2026) vs András Schiff (reference) ·
-62 bars, 3/8 · Schiff plays both repeats (124 bars), Haoning plays none — comparison is per bar ·
-generated 2026-12-25 · recording may be replaced until 2027-01-10</div>
+<div class="sub">Haoning Wang (audition recording, Dec 2026) vs Amelia Choi and Isabella Cheng
+(Junior Bach Festival 2025 concert, same piece) and András Schiff (reference) ·
+62 bars, 3/8 · Schiff plays both repeats (124 bars), the children play none — comparison is per bar ·
+generated 2026-12-26 · recording may be replaced until 2027-01-10</div>
 
 <div class="cols">
  <div class="card"><h2 style="margin-top:0">What's working</h2><ul>
   <li><b>Tempo choice is close</b> — only ~5% faster than Schiff ({eighth(h_med):.0f} vs {eighth(s_med):.0f} per eighth note).</li>
   <li><b>Steadier than the reference</b> — bar-to-bar variation {cv(hb):.1f}% vs Schiff's {cv(sb):.1f}%. The missing piece is phrase breathing, not steadiness.</li>
   <li><b>Hands land together</b> — median synchrony offset {H['sync_ms']['median']:.1f} ms, essentially Schiff's {S['sync_ms']['median']:.1f} ms.</li>
+  <li><b>Typical-to-strong for an entrant</b> — steadier than both 2025 entrants (Choi {cv(CH['bar_dur']):.1f}%, Cheng {cv(CE['bar_dur']):.1f}% variation), a touch slower than both, and her left hand is already closer to her right than either of theirs.</li>
  </ul></div>
  <div class="card"><h2 style="margin-top:0">Fix first (before re-recording)</h2><ul>
-  <li><b>Ending (bar 62)</b> — no ritardando; she hurries out at 82% where Schiff stretches to 136%.</li>
+  <li><b>Ending (bar 62)</b> — no ritardando; she hurries out at 82% where Schiff stretches to 136% and Choi to 122%. This is her clearest gap vs an entrant.</li>
   <li><b>Section B entry (bar 21)</b> — no breath; Schiff takes 119%, she runs through at 102%.</li>
   <li><b>Left hand</b> — right–left gap of 12 vs Schiff's 3; the left-hand theme needs more voice.</li>
  </ul></div>
 </div>
 
 <div class="card"><h2 style="margin-top:0">Summary</h2>
-<table><tr><th>Measure</th><th>Haoning</th><th>Schiff</th></tr>{summary}</table>
+<table><tr><th>Measure</th><th>Haoning</th><th>Choi (2025)</th><th>Cheng (2025)</th><th>Schiff</th></tr>{summary}</table>
 <p class="note">Velocity is in each recording's own units — compare shapes and gaps, not absolute levels across recordings.</p></div>
 
 <div class="card">{tempo}{strip}
@@ -246,7 +258,7 @@ generated 2026-12-25 · recording may be replaced until 2027-01-10</div>
 <div class="card">{hands_l}{hands_r}</div>
 
 <div class="card"><h2 style="margin-top:0">Bars to work on</h2>
-<table><tr><th>Bar</th><th>Her time</th><th>Issue</th><th>Haoning</th><th>Schiff</th><th>Practice</th></tr>
+<table><tr><th>Bar</th><th>Her time</th><th>Issue</th><th>Haoning</th><th>Reference / peers</th><th>Practice</th></tr>
 {rows}</table></div>
 
 <div class="card"><h2 style="margin-top:0">How to read this / confidence</h2>
@@ -255,7 +267,10 @@ generated 2026-12-25 · recording may be replaced until 2027-01-10</div>
 {S['exact']}/{S['pairs']} = {100*S['exact']/S['pairs']:.0f}% for Schiff).
 Numbers are estimates: directions are reliable, exact magnitudes are approximate.
 There is deliberately no total score — the useful output is where she deviates, by how much, and what to practice.
-A peer benchmark (a past Junior Bach entrant playing the same piece) will be added as a third column when that analysis finishes.</p>
+Peer columns: Choi pitch match {CH['exact']}/{CH['pairs']} = {100*CH['exact']/CH['pairs']:.0f}%,
+Cheng {CE['exact']}/{CE['pairs']} = {100*CE['exact']/CE['pairs']:.0f}%; their names are inferred from the
+2025 concert program order. Their recordings are concert-hall audio — reverb corrupts note offsets, so
+their synchrony and articulation numbers are not trustworthy and are shown as n/a.</p>
 <details><summary>Appendix — per-bar data</summary>
 <table><tr><th>Bar</th><th>Her start</th><th>Her bar (s)</th><th>Schiff bar (s)</th><th>Her %</th><th>Schiff %</th><th>Relative</th></tr>
 {appendix}</table></details></div>
