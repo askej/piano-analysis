@@ -1,0 +1,13 @@
+{
+  "piece": "pieces/bwv775.json",
+  "out": "reports/bwv775-haoning-vs-hewitt-schiff.html",
+  "performances": [
+    {"key": "haoning", "label": "Haoning", "role": "student",
+     "audio": "~/workspace/goals/haoning-junior-bach-2027/files/5134WangA.mp3",
+     "repeats": false},
+    {"key": "hewitt", "label": "Hewitt", "role": "reference",
+     "url": "https://youtu.be/23ddnA80bGU", "repeats": "auto"},
+    {"key": "schiff", "label": "Schiff", "role": "reference",
+     "url": "https://www.youtube.com/watch?v=zFrQpTaFZkU", "repeats": "auto"}
+  ]
+}

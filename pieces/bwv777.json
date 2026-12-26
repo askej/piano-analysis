@@ -1,0 +1,9 @@
+{
+  "title": "Bach Invention No. 6 in E major, BWV 777",
+  "subtitle": "62 bars, 3/8 · sections 1–20 and 21–62",
+  "bars": 62,
+  "sections": [[1, 20], [21, 62]],
+  "score_midi": "data/bwv777/bwv777.mid",
+  "beat_label": "eighth-note",
+  "beats_per_bar": 3
+}

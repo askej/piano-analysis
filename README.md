@@ -49,3 +49,25 @@ Haoning's Junior Bach Invention No. 6 (BWV 777) vs. András Schiff,
 Dec 2026. 62 bars, 3/8; Schiff plays both repeats, Haoning none.
 Report: `reports/bwv777-haoning-vs-schiff.html`.
 Recording replacement deadline 2027-01-10.
+
+## Platform pipeline (any piece)
+
+One config per piece (`pieces/<id>.json`: bars, sections, score MIDI from
+Mutopia/IMSLP, beat unit) and one run config (`runs/<id>.json`: student /
+peer / reference performances, each a local audio file or a YouTube URL with
+optional start/duration; `repeats: "auto"` detects repeat structure by pitch
+match). Then:
+
+    venv/bin/python src/piano_platform.py runs/bwv775.json
+
+Transcriptions are cached by audio SHA-256 in `cache/transcriptions/`, so
+reference/peer recordings transcribe once ever and a new student take only
+transcribes itself (~1–2 min CPU for a 1-minute piece; cached rerun ~2 s).
+Output: `data/<piece>/report-data.json` plus a single-file HTML report with
+summary table, tempo/dynamics curves, left-then-right hand breakdown,
+largest-deviation bars, and an interactive listen-by-bar player (drag start/
+end bar, play each performer on the same bars). Reports embed audio, so they
+stay local; code and configs are in git.
+
+Pieces configured: BWV 775 (Haoning vs Hewitt vs Schiff), BWV 777
+(hand-written report in `src/report.py`, Haoning vs Choi/Cheng/Schiff).
