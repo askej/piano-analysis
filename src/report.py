@@ -9,7 +9,7 @@ file that works offline and on a phone. All comparisons are normalized
 (each performer against their own median) because absolute velocity is
 not comparable across recordings.
 """
-import json, math, statistics, os
+import base64, json, math, statistics, os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = json.load(open(os.path.join(ROOT, "data/bwv777/report-data.json")))
@@ -204,6 +204,105 @@ appendix = "".join(
     f"<td>{100*hb[i]/h_med:.0f}%</td><td>{100*sb[i]/s_med:.0f}%</td><td>{rel[i]:.2f}×</td></tr>"
     for i in range(NB))
 
+
+# ---- interactive bar player -------------------------------------------------
+# Audio is embedded as base64 so the report stays a single file. The mp3s
+# live in data/bwv777/audio/ (gitignored); without them the player is omitted.
+def _audio_uri(name):
+    path = os.path.join(ROOT, "data/bwv777/audio", name + ".mp3")
+    if not os.path.exists(path):
+        return None
+    return "data:audio/mpeg;base64," + base64.b64encode(open(path, "rb").read()).decode()
+
+PERFORMERS = {}
+for _key, _label, _color, _obj in [
+        ("haoning", "Haoning", C_H, H), ("choi", "Choi", C_CH, CH),
+        ("cheng", "Cheng", C_CE, CE), ("schiff", "Schiff", C_S, S)]:
+    _uri = _audio_uri(_key)
+    if _uri:
+        PERFORMERS[_key] = {"label": _label, "color": _color,
+                            "starts": [round(x, 3) for x in _obj["bar_start"]],
+                            "durs": [round(x, 3) for x in _obj["bar_dur"]],
+                            "src": _uri}
+
+player = ""
+if PERFORMERS:
+    _buttons = "".join(
+        f'<button class="pbtn" data-perf="{k}" style="border-color:{v["color"]};color:{v["color"]}">'
+        f'&#9654; {v["label"]}</button>' for k, v in PERFORMERS.items())
+    player = f"""
+<div class="card" id="player"><h2 style="margin-top:0">Listen by bar</h2>
+<p class="note">Drag to a bar (or a range), then play each performer on the same bars — one at a time.
+Schiff plays the first pass of each section here.</p>
+<div class="prow"><label>Start bar <b id="startLbl">20</b></label>
+<input type="range" id="startBar" min="1" max="62" value="20"></div>
+<div class="prow"><label>End bar <b id="endLbl">24</b></label>
+<input type="range" id="endBar" min="1" max="62" value="24"></div>
+<div class="prow chips">
+<button data-range="62,62">Bar 62 ending</button>
+<button data-range="21,24">Bar 21 entry</button>
+<button data-range="29,32">Bars 29–32</button>
+<button data-range="43,50">Bars 43–50</button>
+<button data-range="1,8">Bars 1–8</button>
+<label class="loop"><input type="checkbox" id="loop"> Loop</label></div>
+<div class="prow">{_buttons}<button class="pbtn stop" id="stopBtn">&#9632; Stop</button></div>
+<div class="note" id="nowPlaying">Nothing playing.</div>
+<audio id="audio" preload="none"></audio></div>
+<script>
+const PERFORMERS = {json.dumps(PERFORMERS)};
+const audio = document.getElementById('audio');
+const startBar = document.getElementById('startBar'), endBar = document.getElementById('endBar');
+const startLbl = document.getElementById('startLbl'), endLbl = document.getElementById('endLbl');
+const nowPlaying = document.getElementById('nowPlaying');
+let current = null, stopAt = 0, timer = null;
+function range() {{
+  let a = +startBar.value, b = +endBar.value;
+  if (b < a) {{ [a, b] = [b, a]; }}
+  startLbl.textContent = a; endLbl.textContent = b;
+  return [a, b];
+}}
+[startBar, endBar].forEach(el => el.addEventListener('input', range));
+document.querySelectorAll('[data-range]').forEach(btn => btn.addEventListener('click', () => {{
+  const [a, b] = btn.dataset.range.split(',').map(Number);
+  startBar.value = a; endBar.value = b; range();
+}}));
+function play(key) {{
+  const [a, b] = range();
+  const p = PERFORMERS[key];
+  current = key;
+  if (audio.dataset.key !== key) {{ audio.src = p.src; audio.dataset.key = key; }}
+  const t0 = Math.max(0, p.starts[a - 1] - 0.12);
+  stopAt = b < 62 ? p.starts[b] : p.starts[61] + p.durs[61] + 1.2;
+  const begin = () => {{ audio.currentTime = t0; audio.play(); }};
+  if (audio.readyState >= 1) begin(); else audio.addEventListener('loadedmetadata', begin, {{once: true}});
+  nowPlaying.textContent = 'Playing ' + p.label + ', bars ' + a + '–' + b + '…';
+  document.querySelectorAll('.pbtn[data-perf]').forEach(x =>
+    x.classList.toggle('active', x.dataset.perf === key));
+  clearInterval(timer);
+  timer = setInterval(() => {{
+    if (!current) return;
+    const t = audio.currentTime, starts = PERFORMERS[current].starts;
+    let bar = a;
+    for (let i = 0; i < 62; i++) if (t >= starts[i]) bar = i + 1;
+    nowPlaying.textContent = 'Playing ' + PERFORMERS[current].label +
+      ', bars ' + a + '–' + b + ' · now bar ' + bar;
+    if (t >= stopAt) {{
+      if (document.getElementById('loop').checked) {{ audio.currentTime = t0; }}
+      else stop();
+    }}
+  }}, 120);
+}}
+function stop() {{
+  audio.pause(); current = null; clearInterval(timer);
+  nowPlaying.textContent = 'Stopped.';
+  document.querySelectorAll('.pbtn').forEach(x => x.classList.remove('active'));
+}}
+document.querySelectorAll('.pbtn[data-perf]').forEach(btn =>
+  btn.addEventListener('click', () => play(btn.dataset.perf)));
+document.getElementById('stopBtn').addEventListener('click', stop);
+range();
+</script>"""
+
 html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -227,6 +326,13 @@ html = f"""<!DOCTYPE html>
  .sec{{stroke:#c9ced6;stroke-dasharray:2 4}}
  .note{{color:#5b6470;font-size:.88rem}}
  details summary{{cursor:pointer;color:#2563eb}}
+ .prow{{display:flex;align-items:center;gap:10px;margin:10px 0;flex-wrap:wrap}}
+ .prow label{{min-width:110px}} .prow input[type=range]{{flex:1;min-width:160px}}
+ .chips button{{border:1px solid #c9ced6;background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer}}
+ .loop{{min-width:0!important}}
+ .pbtn{{border:2px solid #888;background:#fff;border-radius:10px;padding:9px 16px;
+   font-size:1rem;font-weight:600;cursor:pointer}}
+ .pbtn.active{{background:#eef2ff}} .pbtn.stop{{border-color:#5b6470;color:#5b6470}}
 </style></head><body><main>
 <h1>Bach Invention No. 6 in E major, BWV 777</h1>
 <div class="sub">Haoning Wang (audition recording, Dec 2026) vs Amelia Choi and Isabella Cheng
@@ -252,6 +358,7 @@ generated 2026-12-26 · recording may be replaced until 2027-01-10</div>
 <table><tr><th>Measure</th><th>Haoning</th><th>Choi (2025)</th><th>Cheng (2025)</th><th>Schiff</th></tr>{summary}</table>
 <p class="note">Velocity is in each recording's own units — compare shapes and gaps, not absolute levels across recordings.</p></div>
 
+{player}
 <div class="card">{tempo}{strip}
 <p class="note">Green &lt;5% relative deviation, yellow 5–10%, orange 10–20%, red &gt;20%. Hover a cell for its bar.</p></div>
 <div class="card">{dyn}</div>
