@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Generate a self-contained HTML performance-analysis report.
+
+Input : data/bwv777/report-data.json  (results + per-bar hand velocities)
+Output: reports/bwv777-haoning-vs-schiff.html
+
+Pure standard library. Charts are inline SVG, so the report is a single
+file that works offline and on a phone. All comparisons are normalized
+(each performer against their own median) because absolute velocity is
+not comparable across recordings.
+"""
+import json, math, statistics, os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = json.load(open(os.path.join(ROOT, "data/bwv777/report-data.json")))
+R = DATA["results"]
+HB = DATA["hand_by_bar"]
+NB = 62
+
+H, S = R["haoning"], R["schiff"]
+C_H, C_S = "#2563eb", "#dc2626"          # Haoning blue, Schiff red
+C_RH, C_LH = "#2563eb", "#f59e0b"        # right / left hand
+
+
+def med(xs):
+    xs = [x for x in xs if x is not None]
+    return statistics.median(xs)
+
+
+def smooth3(xs):
+    out = []
+    for i in range(len(xs)):
+        w = [x for x in xs[max(0, i - 1):i + 2] if x is not None]
+        out.append(statistics.median(w) if w else None)
+    return out
+
+
+def norm_pct(xs):
+    m = med(xs)
+    return [None if x is None else 100 * x / m for x in xs]
+
+
+def mmss(sec):
+    return f"{int(sec // 60)}:{int(sec % 60):02d}"
+
+
+def line_chart(series, title, ylabel, ymin, ymax, height=240):
+    """series: list of (label, color, [values per bar or None])"""
+    W, Hh, L, Rr, T, B = 920, height, 52, 14, 26, 34
+    pw, ph = W - L - Rr, Hh - T - B
+
+    def X(bar):
+        return L + pw * (bar - 1) / (NB - 1)
+
+    def Y(v):
+        return T + ph * (ymax - v) / (ymax - ymin)
+
+    p = [f'<svg viewBox="0 0 {W} {Hh}" role="img" aria-label="{title}">']
+    p.append(f'<text x="{L}" y="16" class="ct">{title}</text>')
+    # gridlines
+    step = 20 if ymax - ymin > 60 else 10
+    v = math.ceil(ymin / step) * step
+    while v <= ymax:
+        p.append(f'<line x1="{L}" y1="{Y(v):.1f}" x2="{W-Rr}" y2="{Y(v):.1f}" class="grid"/>')
+        p.append(f'<text x="{L-6}" y="{Y(v)+4:.1f}" class="ax" text-anchor="end">{v}</text>')
+        v += step
+    if ymin < 100 < ymax:
+        p.append(f'<line x1="{L}" y1="{Y(100):.1f}" x2="{W-Rr}" y2="{Y(100):.1f}" class="ref"/>')
+    # section divider after bar 20
+    p.append(f'<line x1="{X(20.5):.1f}" y1="{T}" x2="{X(20.5):.1f}" y2="{T+ph}" class="sec"/>')
+    p.append(f'<text x="{X(20.5)+4:.1f}" y="{T+12}" class="ax">Section B</text>')
+    for bar in (1, 10, 20, 30, 40, 50, 62):
+        p.append(f'<text x="{X(bar):.1f}" y="{Hh-10}" class="ax" text-anchor="middle">{bar}</text>')
+    p.append(f'<text x="{L+pw/2:.0f}" y="{Hh-0}" class="ax" text-anchor="middle"></text>')
+    p.append(f'<text x="14" y="{T+ph/2:.0f}" class="ax" transform="rotate(-90 14 {T+ph/2:.0f})" text-anchor="middle">{ylabel}</text>')
+    for label, color, vals in series:
+        pts, run = [], []
+        for i, val in enumerate(vals):
+            if val is None:
+                if len(run) > 1:
+                    pts.append(run)
+                run = []
+            else:
+                run.append(f"{X(i+1):.1f},{Y(max(ymin, min(ymax, val))):.1f}")
+        if len(run) > 1:
+            pts.append(run)
+        for run in pts:
+            p.append(f'<polyline points="{" ".join(run)}" fill="none" stroke="{color}" stroke-width="2.4" stroke-linejoin="round"/>')
+    # legend
+    lx = L + 8
+    for label, color, _ in series:
+        p.append(f'<line x1="{lx}" y1="{T+6}" x2="{lx+22}" y2="{T+6}" stroke="{color}" stroke-width="3"/>')
+        p.append(f'<text x="{lx+27}" y="{T+10}" class="lg">{label}</text>')
+        lx += 27 + 9 * len(label) + 26
+    p.append("</svg>")
+    return "".join(p)
+
+
+def deviation_strip(rel):
+    W, Hh, L, Rr = 920, 64, 52, 14
+    pw = W - L - Rr
+    bw = pw / NB
+    p = [f'<svg viewBox="0 0 {W} {Hh}" role="img" aria-label="Per-bar tempo deviation">']
+    p.append(f'<text x="{L}" y="14" class="ct">Per-bar tempo deviation vs Schiff (relative)</text>')
+    for i, v in enumerate(rel):
+        d = abs(math.log(v))
+        color = "#22c55e" if d < 0.05 else "#eab308" if d < 0.10 else "#f97316" if d < 0.20 else "#dc2626"
+        p.append(f'<rect x="{L+i*bw:.1f}" y="24" width="{bw-0.6:.1f}" height="20" fill="{color}"><title>Bar {i+1}: {v:.2f}x</title></rect>')
+        if (i + 1) in (1, 10, 20, 30, 40, 50, 62):
+            p.append(f'<text x="{L+i*bw+bw/2:.1f}" y="58" class="ax" text-anchor="middle">{i+1}</text>')
+    p.append("</svg>")
+    return "".join(p)
+
+
+# ---- derived numbers -------------------------------------------------------
+hb, sb = H["bar_dur"], S["bar_dur"]
+h_med, s_med = med(hb), med(sb)
+rel = [(h / h_med) / (s / s_med) for h, s in zip(hb, sb)]
+
+
+def cv(xs):
+    return 100 * statistics.pstdev(xs) / statistics.mean(xs)
+
+
+def eighth(b):
+    return 60 / (b / 3)
+
+
+tempo = line_chart(
+    [("Haoning", C_H, smooth3(norm_pct(hb))),
+     ("Schiff (repeats averaged)", C_S, smooth3(norm_pct(sb)))],
+    "Tempo curve by bar — bar duration, % of own median (higher = slower)",
+    "% of median", 70, 150)
+dyn = line_chart(
+    [("Haoning", C_H, smooth3(norm_pct(H["vel_bar"]))),
+     ("Schiff", C_S, smooth3(norm_pct(S["vel_bar"])))],
+    "Dynamics curve by bar — median velocity, % of own median",
+    "% of median", 60, 150)
+hands_h = line_chart(
+    [("Right hand", C_RH, smooth3(norm_pct(HB["haoning777"]["vel_rh_bar"]))),
+     ("Left hand", C_LH, smooth3(norm_pct(HB["haoning777"]["vel_lh_bar"])))],
+    "Haoning — right vs left hand dynamics by bar (% of own median)",
+    "% of median", 60, 150, height=210)
+hands_s = line_chart(
+    [("Right hand", C_RH, smooth3(norm_pct(HB["schiff777"]["vel_rh_bar"]))),
+     ("Left hand", C_LH, smooth3(norm_pct(HB["schiff777"]["vel_lh_bar"])))],
+    "Schiff — right vs left hand dynamics by bar (% of own median)",
+    "% of median", 60, 150, height=210)
+strip = deviation_strip(rel)
+
+starts = H["bar_start"]
+
+
+def bar_row(bar, what, her, ref, practice, start_bar=None):
+    sb = start_bar if start_bar is not None else bar
+    when = mmss(starts[sb - 1]) if isinstance(sb, int) else "—"
+    return (f"<tr><td><b>{bar}</b></td><td>{when}</td>"
+            f"<td>{what}</td><td>{her}</td><td>{ref}</td><td>{practice}</td></tr>")
+
+
+rows = "".join([
+    bar_row(62, "Final bar — no ritardando", "82% of her median bar; she hurries the ending",
+            "Schiff stretches to 136%",
+            "Practice bars 59–62 alone, deliberately broadening the last two bars."),
+    bar_row(21, "Start of section B — no breath", "102%, runs straight through",
+            "Schiff takes 119% to reset",
+            "Lift and breathe before bar 21; let the new section start fresh."),
+    bar_row("29–32", "Sequence drags, then rushes", "Bar 31 is ~20% relatively slow; bars 34–38 then run 7–8% fast",
+            "Schiff keeps the sequence even",
+            "Metronome work on 29–38 as one unit; the rush is compensation for the drag.", start_bar=29),
+    bar_row("43–57", "Climax placed too early", "Her dynamic peak is bars 26–32; after the theme returns at 43 it stays flat (92–103%)",
+            "Schiff's peak is bars 44–57, the return and final drive",
+            "Hold back in section B's first half; save the biggest sound for 44 onward.", start_bar=43),
+    bar_row("throughout", "Left hand too weak", "Right–left velocity gap 12 (77 vs 65)",
+            "Schiff's gap is 3 (61 vs 58)",
+            "Left-hand-only practice at full voice, especially where the theme is in the left hand."),
+    bar_row("throughout", "Everything legato", "Note-length ratio median 1.03 (notes held full value or longer)",
+            "Schiff 0.90, with much wider variety (Baroque phrase articulation)",
+            "Try releasing phrase ends early; small detachments between phrases."),
+])
+
+summary = f"""
+<tr><td>Median bar duration (3/8)</td><td>{h_med:.2f} s</td><td>{s_med:.2f} s</td></tr>
+<tr><td>Eighth-note tempo at median</td><td>≈{eighth(h_med):.0f}/min</td><td>≈{eighth(s_med):.0f}/min</td></tr>
+<tr><td>Tempo stability (variation)</td><td>{cv(hb):.1f}%</td><td>{cv(sb):.1f}%</td></tr>
+<tr><td>Right − left hand velocity gap</td><td>{H['hand_vel']['1']-H['hand_vel']['2']:.0f}</td><td>{S['hand_vel']['1']-S['hand_vel']['2']:.0f}</td></tr>
+<tr><td>Hand synchrony (median offset)</td><td>{H['sync_ms']['median']:.1f} ms</td><td>{S['sync_ms']['median']:.1f} ms</td></tr>
+<tr><td>Articulation (note length / written)</td><td>{H['artic']['median']:.2f}</td><td>{S['artic']['median']:.2f}</td></tr>
+<tr><td>Dynamic range (p10–p90 velocity)</td><td>{H['vel_all']['p10']:.0f}–{H['vel_all']['p90']:.0f}</td><td>{S['vel_all']['p10']:.0f}–{S['vel_all']['p90']:.0f}</td></tr>
+"""
+
+appendix = "".join(
+    f"<tr><td>{i+1}</td><td>{mmss(starts[i])}</td><td>{hb[i]:.2f}</td><td>{sb[i]:.2f}</td>"
+    f"<td>{100*hb[i]/h_med:.0f}%</td><td>{100*sb[i]/s_med:.0f}%</td><td>{rel[i]:.2f}×</td></tr>"
+    for i in range(NB))
+
+html = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BWV 777 — Haoning vs Schiff | Piano Performance Analysis</title>
+<style>
+ body{{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;margin:0;background:#f6f7f9;color:#1a1d21}}
+ main{{max-width:960px;margin:0 auto;padding:20px 16px 48px}}
+ h1{{font-size:1.5rem;margin:.2em 0}} h2{{font-size:1.15rem;margin:1.6em 0 .5em}}
+ .sub{{color:#5b6470;margin-bottom:1em}}
+ .card{{background:#fff;border:1px solid #e3e6ea;border-radius:12px;padding:16px 18px;margin:14px 0}}
+ .cols{{display:grid;grid-template-columns:1fr 1fr;gap:14px}}
+ @media(max-width:640px){{.cols{{grid-template-columns:1fr}}}}
+ ul{{margin:.3em 0;padding-left:1.2em}} li{{margin:.35em 0}}
+ table{{border-collapse:collapse;width:100%;font-size:.92rem}}
+ th,td{{border-bottom:1px solid #e8ebee;padding:7px 8px;text-align:left;vertical-align:top}}
+ th{{color:#5b6470;font-weight:600}}
+ svg{{width:100%;height:auto;display:block}}
+ .ct{{font-size:14px;font-weight:600;fill:#1a1d21}}
+ .ax{{font-size:11px;fill:#7a828c}} .lg{{font-size:12px;fill:#333}}
+ .grid{{stroke:#eceef1}} .ref{{stroke:#b9c0c9;stroke-dasharray:4 3}}
+ .sec{{stroke:#c9ced6;stroke-dasharray:2 4}}
+ .note{{color:#5b6470;font-size:.88rem}}
+ details summary{{cursor:pointer;color:#2563eb}}
+</style></head><body><main>
+<h1>Bach Invention No. 6 in E major, BWV 777</h1>
+<div class="sub">Haoning Wang (audition recording, Dec 2026) vs András Schiff (reference) ·
+62 bars, 3/8 · Schiff plays both repeats (124 bars), Haoning plays none — comparison is per bar ·
+generated 2026-12-25 · recording may be replaced until 2027-01-10</div>
+
+<div class="cols">
+ <div class="card"><h2 style="margin-top:0">What's working</h2><ul>
+  <li><b>Tempo choice is close</b> — only ~5% faster than Schiff ({eighth(h_med):.0f} vs {eighth(s_med):.0f} per eighth note).</li>
+  <li><b>Steadier than the reference</b> — bar-to-bar variation {cv(hb):.1f}% vs Schiff's {cv(sb):.1f}%. The missing piece is phrase breathing, not steadiness.</li>
+  <li><b>Hands land together</b> — median synchrony offset {H['sync_ms']['median']:.1f} ms, essentially Schiff's {S['sync_ms']['median']:.1f} ms.</li>
+ </ul></div>
+ <div class="card"><h2 style="margin-top:0">Fix first (before re-recording)</h2><ul>
+  <li><b>Ending (bar 62)</b> — no ritardando; she hurries out at 82% where Schiff stretches to 136%.</li>
+  <li><b>Section B entry (bar 21)</b> — no breath; Schiff takes 119%, she runs through at 102%.</li>
+  <li><b>Left hand</b> — right–left gap of 12 vs Schiff's 3; the left-hand theme needs more voice.</li>
+ </ul></div>
+</div>
+
+<div class="card"><h2 style="margin-top:0">Summary</h2>
+<table><tr><th>Measure</th><th>Haoning</th><th>Schiff</th></tr>{summary}</table>
+<p class="note">Velocity is in each recording's own units — compare shapes and gaps, not absolute levels across recordings.</p></div>
+
+<div class="card">{tempo}{strip}
+<p class="note">Green &lt;5% relative deviation, yellow 5–10%, orange 10–20%, red &gt;20%. Hover a cell for its bar.</p></div>
+<div class="card">{dyn}</div>
+<div class="card">{hands_h}{hands_s}</div>
+
+<div class="card"><h2 style="margin-top:0">Bars to work on</h2>
+<table><tr><th>Bar</th><th>Her time</th><th>Issue</th><th>Haoning</th><th>Schiff</th><th>Practice</th></tr>
+{rows}</table></div>
+
+<div class="card"><h2 style="margin-top:0">How to read this / confidence</h2>
+<p class="note">Notes were transcribed from audio by a piano-transcription model and aligned to the score
+(pitch match {H['exact']}/{H['pairs']} = {100*H['exact']/H['pairs']:.0f}% for Haoning,
+{S['exact']}/{S['pairs']} = {100*S['exact']/S['pairs']:.0f}% for Schiff).
+Numbers are estimates: directions are reliable, exact magnitudes are approximate.
+There is deliberately no total score — the useful output is where she deviates, by how much, and what to practice.
+A peer benchmark (a past Junior Bach entrant playing the same piece) will be added as a third column when that analysis finishes.</p>
+<details><summary>Appendix — per-bar data</summary>
+<table><tr><th>Bar</th><th>Her start</th><th>Her bar (s)</th><th>Schiff bar (s)</th><th>Her %</th><th>Schiff %</th><th>Relative</th></tr>
+{appendix}</table></details></div>
+</main></body></html>"""
+
+out = os.path.join(ROOT, "reports/bwv777-haoning-vs-schiff.html")
+open(out, "w").write(html)
+print("wrote", out, len(html), "bytes")

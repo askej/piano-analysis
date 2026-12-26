@@ -1,0 +1,8 @@
+venv/
+__pycache__/
+*.mp3
+*.m4a
+*.wav
+*.mid
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
