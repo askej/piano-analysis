@@ -1,8 +1,13 @@
 {
   "title": "Bach Invention No. 4 in D minor, BWV 775",
-  "subtitle": "Haoning Wang (audition recording, Dec 2026) vs Angela Hewitt and András Schiff (references) · 52 bars, 3/8 · generated 2026-12-26 · recording may be replaced until 2027-01-10",
+  "subtitle": "Haoning Wang (audition recording, Dec 2026) vs Angela Hewitt and Andr\u00e1s Schiff (references) and four past Junior Bach entrants (2017/2018/2019/2024 concerts, names not in video titles) \u00b7 52 bars, 3/8 \u00b7 generated 2026-12-26 \u00b7 recording may be replaced until 2027-01-10",
   "bars": 52,
-  "sections": [[1, 52]],
+  "sections": [
+    [
+      1,
+      52
+    ]
+  ],
   "score_midi": "data/bwv775/bach-invention-04.mid",
   "beat_label": "eighth-note",
   "beats_per_bar": 3

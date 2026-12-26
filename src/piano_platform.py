@@ -35,7 +35,7 @@ import mido
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, "cache")
-COLORS = ["#2563eb", "#16a34a", "#9333ea", "#dc2626", "#f59e0b", "#0891b2"]
+COLORS = ["#2563eb", "#16a34a", "#9333ea", "#dc2626", "#f59e0b", "#0891b2", "#db2777", "#65a30d"]
 
 
 # ---------------------------------------------------------------- audio ----
@@ -213,25 +213,35 @@ def analyze(perf_cfg, notes, score, piece):
         exact = [(i, j) for i, j in pairs if seq[i]["pitch"] == perf[j]["pitch"]]
         return seq, played, pairs, exact, len(exact) / max(1, len(pairs))
 
-    if perf_cfg.get("repeats") == "auto":
-        cands = [attempt(False), attempt(True)]
-        repeats = cands[1][4] > cands[0][4] + 0.02
-        seq, played, pairs, exact, rate = cands[1 if repeats else 0]
-        print(f"  repeats auto: no-repeat {cands[0][4]:.1%} vs repeats "
-              f"{cands[1][4]:.1%} -> {'repeats' if repeats else 'no repeats'}")
-    else:
-        repeats = bool(perf_cfg.get("repeats"))
-        seq, played, pairs, exact, rate = attempt(repeats)
+    for _trim_round in range(3):
+        if perf_cfg.get("repeats") == "auto":
+            cands = [attempt(False), attempt(True)]
+            repeats = cands[1][4] > cands[0][4] + 0.02
+            seq, played, pairs, exact, rate = cands[1 if repeats else 0]
+            print(f"  repeats auto: no-repeat {cands[0][4]:.1%} vs repeats "
+                  f"{cands[1][4]:.1%} -> {'repeats' if repeats else 'no repeats'}")
+        else:
+            repeats = bool(perf_cfg.get("repeats"))
+            seq, played, pairs, exact, rate = attempt(repeats)
 
-    ticks = np.array([seq[i]["etick"] for i, j in exact], float)
-    times = np.maximum.accumulate([perf[j]["onset"] for i, j in exact])
-    bounds = np.arange(len(played) + 1) * bar_ticks
-    btimes = np.interp(bounds, ticks, times)
-    per_bar = defaultdict(list)
-    for pb, d, t0 in zip(played, np.diff(btimes), btimes[:-1]):
-        per_bar[pb].append((float(d), float(t0)))
-    bar_dur = [float(np.mean([d for d, _ in per_bar[b]])) for b in range(1, nb + 1)]
-    bar_start = [per_bar[b][0][1] for b in range(1, nb + 1)]
+        ticks = np.array([seq[i]["etick"] for i, j in exact], float)
+        times = np.maximum.accumulate([perf[j]["onset"] for i, j in exact])
+        bounds = np.arange(len(played) + 1) * bar_ticks
+        btimes = np.interp(bounds, ticks, times)
+        per_bar = defaultdict(list)
+        for pb, d, t0 in zip(played, np.diff(btimes), btimes[:-1]):
+            per_bar[pb].append((float(d), float(t0)))
+        bar_dur = [float(np.mean([d for d, _ in per_bar[b]])) for b in range(1, nb + 1)]
+        bar_start = [per_bar[b][0][1] for b in range(1, nb + 1)]
+        _med = float(np.median(bar_dur))
+        _worst = int(np.argmax(bar_dur))
+        if bar_dur[_worst] > 3.5 * _med and _worst > nb * 0.5 and _trim_round < 2:
+            _cut = bar_start[_worst] + 3 * _med
+            print(f"  trimming segment at {_cut:.1f}s (bar {_worst+1} stretched "
+                  f"{bar_dur[_worst]:.1f}s — likely next piece/applause)")
+            perf = [n for n in perf if n["onset"] < _cut]
+            continue
+        break
     _pos = [d for d in bar_dur if d > 0.05]
     _fill = float(np.median(_pos)) if _pos else 1.0
     bar_dur = [d if d > 0.05 else _fill for d in bar_dur]  # boundary extrapolation guard
@@ -361,7 +371,7 @@ def render(piece, results, audio_paths, out_path):
         r["color"] = COLORS[i % len(COLORS)]
 
     def cv(r):
-        xs = r["bar_dur"]
+        xs = r["bar_dur"][:-1]
         return 100 * statistics.pstdev(xs) / statistics.mean(xs)
 
     def beat(r):
@@ -510,7 +520,7 @@ PLAYER_TEMPLATE = """
 <label class="loop"><input type="checkbox" id="loop"> Loop</label></div>
 <div class="prow">{buttons}<button class="pbtn stop" id="stopBtn">&#9632; Stop</button></div>
 <div class="note" id="nowPlaying">Nothing playing.</div>
-<audio id="audio" preload="none"></audio></div>
+<audio id="audio" controls preload="auto" style="width:100%;margin-top:8px"></audio></div>
 <script>
 const PERFORMERS = {performers};
 const NB = {nb};
@@ -535,11 +545,27 @@ function play(key) {{
   const [a, b] = range();
   const p = PERFORMERS[key];
   current = key;
-  if (audio.dataset.key !== key) {{ audio.src = p.src; audio.dataset.key = key; }}
+  if (audio.dataset.key !== key) {{
+    if (!p.blobUrl) {{
+      const bytes = atob(p.src.split(',')[1]);
+      const buf = new Uint8Array(bytes.length);
+      for (let i = 0; i < bytes.length; i++) buf[i] = bytes.charCodeAt(i);
+      p.blobUrl = URL.createObjectURL(new Blob([buf], {{type: 'audio/mpeg'}}));
+    }}
+    audio.src = p.blobUrl; audio.dataset.key = key;
+  }}
   const t0 = Math.max(0, p.starts[a - 1] - 0.12);
   stopAt = b < NB ? p.starts[b] : p.starts[NB - 1] + p.durs[NB - 1] + 1.2;
-  const begin = () => {{ audio.currentTime = t0; audio.play(); }};
-  if (audio.readyState >= 1) begin(); else audio.addEventListener('loadedmetadata', begin, {{once: true}});
+  const begin = () => {{
+    try {{ audio.currentTime = t0; }} catch (e) {{}}
+    const pr = audio.play();
+    if (pr && pr.catch) pr.catch(err => {{
+      nowPlaying.textContent = 'Playback blocked: ' + err.name +
+        ' — tap play on the audio bar below.';
+    }});
+  }};
+  if (audio.readyState >= 2) begin();
+  else {{ audio.addEventListener('canplay', begin, {{once: true}}); audio.load(); }}
   nowPlaying.textContent = 'Playing ' + p.label + ', bars ' + a + '–' + b + '…';
   document.querySelectorAll('.pbtn[data-perf]').forEach(x =>
     x.classList.toggle('active', x.dataset.perf === key));

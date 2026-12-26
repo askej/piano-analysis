@@ -1,13 +1,67 @@
 {
   "piece": "pieces/bwv775.json",
-  "out": "reports/bwv775-haoning-vs-hewitt-schiff.html",
+  "out": "reports/bwv775-haoning-vs-hewitt-schiff-peers.html",
   "performances": [
-    {"key": "haoning", "label": "Haoning", "role": "student",
-     "audio": "~/workspace/goals/haoning-junior-bach-2027/files/5134WangA.mp3",
-     "repeats": false},
-    {"key": "hewitt", "label": "Hewitt", "role": "reference",
-     "url": "https://youtu.be/23ddnA80bGU", "repeats": "auto"},
-    {"key": "schiff", "label": "Schiff", "role": "reference",
-     "url": "https://www.youtube.com/watch?v=zFrQpTaFZkU", "repeats": "auto"}
+    {
+      "key": "haoning",
+      "label": "Haoning",
+      "role": "student",
+      "audio": "~/workspace/goals/haoning-junior-bach-2027/files/5134WangA.mp3",
+      "repeats": false
+    },
+    {
+      "key": "hewitt",
+      "label": "Hewitt",
+      "role": "reference",
+      "url": "https://youtu.be/23ddnA80bGU",
+      "repeats": "auto"
+    },
+    {
+      "key": "schiff",
+      "label": "Schiff",
+      "role": "reference",
+      "url": "https://www.youtube.com/watch?v=zFrQpTaFZkU",
+      "repeats": "auto"
+    },
+    {
+      "key": "peer2019",
+      "label": "Peer 2019",
+      "role": "peer",
+      "hall": true,
+      "url": "https://youtu.be/lEbShzLD6ak",
+      "start": 1100,
+      "duration": 120,
+      "repeats": false
+    },
+    {
+      "key": "peer2024",
+      "label": "Peer 2024",
+      "role": "peer",
+      "hall": true,
+      "url": "https://youtu.be/etsH4PzFxAc",
+      "start": 179,
+      "duration": 120,
+      "repeats": false
+    },
+    {
+      "key": "peer2018",
+      "label": "Peer 2018",
+      "role": "peer",
+      "hall": true,
+      "url": "https://youtu.be/sv-ngN6Vn3Q",
+      "start": 29,
+      "duration": 120,
+      "repeats": false
+    },
+    {
+      "key": "peer2017",
+      "label": "Peer 2017",
+      "role": "peer",
+      "hall": true,
+      "url": "https://youtu.be/OKP3uWt4brY",
+      "start": 351,
+      "duration": 120,
+      "repeats": false
+    }
   ]
 }

@@ -247,7 +247,7 @@ Schiff plays the first pass of each section here.</p>
 <label class="loop"><input type="checkbox" id="loop"> Loop</label></div>
 <div class="prow">{_buttons}<button class="pbtn stop" id="stopBtn">&#9632; Stop</button></div>
 <div class="note" id="nowPlaying">Nothing playing.</div>
-<audio id="audio" preload="none"></audio></div>
+<audio id="audio" controls preload="auto" style="width:100%;margin-top:8px"></audio></div>
 <script>
 const PERFORMERS = {json.dumps(PERFORMERS)};
 const audio = document.getElementById('audio');
@@ -270,11 +270,27 @@ function play(key) {{
   const [a, b] = range();
   const p = PERFORMERS[key];
   current = key;
-  if (audio.dataset.key !== key) {{ audio.src = p.src; audio.dataset.key = key; }}
+  if (audio.dataset.key !== key) {{
+    if (!p.blobUrl) {{
+      const bytes = atob(p.src.split(',')[1]);
+      const buf = new Uint8Array(bytes.length);
+      for (let i = 0; i < bytes.length; i++) buf[i] = bytes.charCodeAt(i);
+      p.blobUrl = URL.createObjectURL(new Blob([buf], {{type: 'audio/mpeg'}}));
+    }}
+    audio.src = p.blobUrl; audio.dataset.key = key;
+  }}
   const t0 = Math.max(0, p.starts[a - 1] - 0.12);
   stopAt = b < 62 ? p.starts[b] : p.starts[61] + p.durs[61] + 1.2;
-  const begin = () => {{ audio.currentTime = t0; audio.play(); }};
-  if (audio.readyState >= 1) begin(); else audio.addEventListener('loadedmetadata', begin, {{once: true}});
+  const begin = () => {{
+    try {{ audio.currentTime = t0; }} catch (e) {{}}
+    const pr = audio.play();
+    if (pr && pr.catch) pr.catch(err => {{
+      nowPlaying.textContent = 'Playback blocked: ' + err.name +
+        ' — tap play on the audio bar below.';
+    }});
+  }};
+  if (audio.readyState >= 2) begin();
+  else {{ audio.addEventListener('canplay', begin, {{once: true}}); audio.load(); }}
   nowPlaying.textContent = 'Playing ' + p.label + ', bars ' + a + '–' + b + '…';
   document.querySelectorAll('.pbtn[data-perf]').forEach(x =>
     x.classList.toggle('active', x.dataset.perf === key));
